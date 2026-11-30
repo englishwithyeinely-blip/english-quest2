@@ -228,6 +228,28 @@ footer{color:#8b7890}
  <div class="brand"><a class="logo" href="https://english-with-yeinely.englishwithyeinely.workers.dev/" aria-label="English with Yeinely home"><img src="https://english-with-yeinely.englishwithyeinely.workers.dev/logo.png.png" alt="English with Yeinely logo"></a><div><h1>English <span>with Yeinely</span></h1><small>LEARN · PRACTICE · GROW</small></div></div><a class="site-link" href="https://english-with-yeinely.englishwithyeinely.workers.dev/">← Main website</a>
  <div class="topstats"><div class="pill">⭐ <span id="totalPoints">0</span> points</div><div class="pill">🏆 <span id="bestScore">0</span> best</div></div>
 </header>
+
+<!-- EQ_CLOUD_SYNC_V1: student account and cloud progress -->
+<style>
+.eq-account{margin:18px 0 22px;padding:18px 20px;border:1px solid #efcde0;border-radius:22px;background:linear-gradient(110deg,#fff2f9,#eff7ff);box-shadow:0 8px 24px rgba(32,67,125,.06)}
+.eq-account h3{margin:0 0 6px;color:#073a83}.eq-account p{margin:0 0 12px;color:#667b9d;font-size:13px;line-height:1.5}
+.eq-account-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.eq-account input{flex:1 1 190px;min-width:0;padding:11px 13px;border:1px solid #dce6f4;border-radius:12px;font:inherit;background:white}
+.eq-account button{border:0;border-radius:999px;padding:11px 17px;background:#064b9b;color:white;font-weight:900}.eq-account button.secondary{background:white;color:#064b9b;border:1px solid #dce6f4}
+#eqCloudStatus{display:block;margin-top:10px;font-size:12px;font-weight:800;color:#42628d;min-height:18px}
+</style>
+<section class="eq-account" aria-label="Student account">
+ <h3>👩‍🎓 Student account · Save your progress</h3>
+ <p>Create an account or sign in to keep your English Quest progress synchronized across devices. Use your own email address.</p>
+ <div class="eq-account-row">
+  <input id="eqCloudEmail" type="email" autocomplete="email" placeholder="Email address" aria-label="Email address">
+  <input id="eqCloudPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+  <button type="button" id="eqCloudSignIn">Sign in</button>
+  <button type="button" class="secondary" id="eqCloudSignUp">Create account</button>
+  <button type="button" class="secondary" id="eqCloudSignOut" hidden>Sign out</button>
+ </div>
+ <span id="eqCloudStatus" role="status" aria-live="polite">Cloud sync setup is almost ready.</span>
+</section>
+
 <section class="hero">
  <div class="hero-copy"><div class="eyebrow">YOUR ENGLISH ADVENTURE STARTS HERE</div><h2>Small steps make<br><span>great progress.</span></h2><p>Welcome to English Quest, your interactive practice space. Learn, play, and build confidence one little step at a time!</p><div class="hero-tags"><span>✓ Grammar & Vocabulary</span><span>✓ Reading & Listening</span><span>✓ Fun games & activities</span></div></div>
  <div class="quest-preview" aria-label="English Quest learning levels"><div class="preview-spark">✦</div><div class="preview-kicker">YOUR LEARNING ADVENTURE</div><div class="preview-title">ENGLISH QUEST</div><p>Choose your level</p><div class="preview-levels"><span>Pre-A1</span><span>A1</span><span>A2</span><span>B1</span></div><div class="preview-footer">🏆 Every small step counts!</div></div>
@@ -1189,6 +1211,127 @@ eqRender();
 // All Pre-A1 launch links open the matching full course unit in the unified lesson studio.
 const preA1LaunchMap={openAlphabetLesson:'PREA1-01',openNumbersLesson:'PREA1-03',openColorsLesson:'PREA1-04',openCountriesLesson:'PREA1-05',openJobsLesson:'PREA1-06',openFamilyLesson:'PREA1-07'};
 Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=document.getElementById(buttonId);if(button){button.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();eqOpen(unitId)},true)}});
+</script>
+
+
+<!-- Supabase browser client: only the public publishable key belongs here. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* English Quest cloud progress. Never put a secret/service_role key in this file. */
+(() => {
+ const SUPABASE_URL = "https://kewehhirlwjjjjjbbehg.supabase.co";
+ const SUPABASE_PUBLISHABLE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE";
+ const statusEl = document.getElementById("eqCloudStatus");
+ const signInBtn = document.getElementById("eqCloudSignIn");
+ const signUpBtn = document.getElementById("eqCloudSignUp");
+ const signOutBtn = document.getElementById("eqCloudSignOut");
+ const emailEl = document.getElementById("eqCloudEmail");
+ const passwordEl = document.getElementById("eqCloudPassword");
+ const setStatus = (message, bad=false) => { statusEl.textContent=message; statusEl.style.color=bad?"#b94d65":"#42628d"; };
+ if (!window.supabase || SUPABASE_PUBLISHABLE_KEY.startsWith("PASTE_")) {
+   setStatus("One setup step remains: add your Supabase Publishable key in the website code. Your progress still saves on this device.");
+   signInBtn.disabled=true; signUpBtn.disabled=true; return;
+ }
+ const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+ const keys = ["englishQuestFullCourseProgressV1","eq_game_progress","eq_total","eq_best"];
+ let currentUser = null, syncTimer = null, syncing = false;
+ const readLocal = () => ({
+   course_progress: safeJson(localStorage.getItem(keys[0]), {}),
+   game_progress: safeJson(localStorage.getItem(keys[1]), {}),
+   total_points: Number(localStorage.getItem(keys[2])||0),
+   best_score: Number(localStorage.getItem(keys[3])||0)
+ });
+ function safeJson(value,fallback){try{return JSON.parse(value||"")}catch(e){return fallback}}
+ function mergeObjects(remote,local){return Object.assign({},remote&&typeof remote==="object"?remote:{},local&&typeof local==="object"?local:{})}
+ function saveLocal(data){
+   syncing=true;
+   try{
+     localStorage.setItem(keys[0],JSON.stringify(data.course_progress||{}));
+     localStorage.setItem(keys[1],JSON.stringify(data.game_progress||{}));
+     localStorage.setItem(keys[2],String(Math.max(0,Number(data.total_points)||0)));
+     localStorage.setItem(keys[3],String(Math.max(0,Number(data.best_score)||0)));
+     if(typeof eqProgress!=="undefined"){eqProgress=data.course_progress||{};if(typeof eqRender==="function")eqRender()}
+     if(typeof gameProgress!=="undefined")gameProgress=data.game_progress||{};
+     if(typeof total!=="undefined")total=Math.max(0,Number(data.total_points)||0);
+     if(typeof best!=="undefined")best=Math.max(0,Number(data.best_score)||0);
+     if(typeof stats==="function")stats();
+   } finally {syncing=false}
+ }
+ async function uploadProgress(){
+   if(!currentUser||syncing)return;
+   const d=readLocal();
+   const {error}=await client.from("student_progress").upsert({
+     user_id:currentUser.id,course_progress:d.course_progress,game_progress:d.game_progress,
+     total_points:d.total_points,best_score:d.best_score,updated_at:new Date().toISOString()
+   },{onConflict:"user_id"});
+   if(error)throw error;
+ }
+ function scheduleSync(){
+   if(!currentUser||syncing)return;
+   clearTimeout(syncTimer);
+   syncTimer=setTimeout(async()=>{try{await uploadProgress();setStatus("✓ Progress saved securely to your account.")}catch(e){setStatus("Could not sync yet: "+e.message,true)}},900);
+ }
+ async function loadCloud(){
+   const {data,error}=await client.from("student_progress").select("*").eq("user_id",currentUser.id).maybeSingle();
+   if(error)throw error;
+   const local=readLocal();
+   if(!data){await uploadProgress();return}
+   const merged={
+     course_progress:mergeObjects(data.course_progress,local.course_progress),
+     game_progress:mergeObjects(data.game_progress,local.game_progress),
+     total_points:Math.max(Number(data.total_points)||0,local.total_points),
+     best_score:Math.max(Number(data.best_score)||0,local.best_score)
+   };
+   saveLocal(merged);
+   await uploadProgress();
+ }
+ async function refreshSession(){
+   const {data,error}=await client.auth.getSession();
+   if(error)throw error;
+   currentUser=data.session?.user||null;
+   signOutBtn.hidden=!currentUser;
+   signInBtn.hidden=!!currentUser; signUpBtn.hidden=!!currentUser;
+   emailEl.disabled=!!currentUser;passwordEl.disabled=!!currentUser;
+   if(currentUser){await loadCloud();setStatus("Signed in as "+currentUser.email+". Your progress is syncing.");}
+   else setStatus("Not signed in. Progress is saved on this device only.");
+ }
+ signInBtn.addEventListener("click",async()=>{
+   const email=emailEl.value.trim(),password=passwordEl.value;
+   if(!email||!password){setStatus("Enter your email and password.",true);return}
+   signInBtn.disabled=true;
+   try{const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;await refreshSession()}
+   catch(e){setStatus(e.message,true)}finally{signInBtn.disabled=false}
+ });
+ signUpBtn.addEventListener("click",async()=>{
+   const email=emailEl.value.trim(),password=passwordEl.value;
+   if(!email||!password){setStatus("Enter your email and choose a password.",true);return}
+   if(password.length<8){setStatus("Choose a password with at least 8 characters.",true);return}
+   signUpBtn.disabled=true;
+   try{
+     const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+     if(error)throw error;
+     if(data.session){await refreshSession()}else setStatus("Account created. Check your email to confirm the account, then sign in.");
+   }catch(e){setStatus(e.message,true)}finally{signUpBtn.disabled=false}
+ });
+ signOutBtn.addEventListener("click",async()=>{
+   try{await uploadProgress();const {error}=await client.auth.signOut();if(error)throw error;currentUser=null;await refreshSession()}
+   catch(e){setStatus(e.message,true)}
+ });
+ client.auth.onAuthStateChange((_event,session)=>{
+   currentUser=session?.user||null;
+   signOutBtn.hidden=!currentUser;signInBtn.hidden=!!currentUser;signUpBtn.hidden=!!currentUser;
+   emailEl.disabled=!!currentUser;passwordEl.disabled=!!currentUser;
+   if(currentUser)setTimeout(()=>loadCloud().then(()=>setStatus("✓ Signed in. Cloud progress is ready.")).catch(e=>setStatus(e.message,true)),0);
+   else setStatus("Not signed in. Progress is saved on this device only.");
+ });
+ const originalSetItem=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(key,value){
+   const result=originalSetItem.call(this,key,value);
+   if(this===localStorage&&keys.includes(key))scheduleSync();
+   return result;
+ };
+ refreshSession().catch(e=>setStatus("Connection error: "+e.message,true));
+})();
 </script>
 
 </body>
