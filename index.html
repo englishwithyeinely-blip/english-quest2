@@ -1134,7 +1134,41 @@ function eqQuestionEs(q,u){
  if(q.startsWith('What color is '))return '¿De qué color es '+q.slice(14).replace('?','')+'?';
  if(q.startsWith('What does ')&&q.endsWith(' mean?'))return '¿Qué significa «'+q.slice(10,-6)+'»?';
  if(q.startsWith('How do you say '))return '¿Cómo se dice '+q.slice(15).replace('?','')+' en inglés?';
- return 'Traducción al español: '+q;
+ 
+ // General question patterns ensure that questions without a hand-written
+ // translation still receive a meaningful Spanish version at every level.
+ const patterns=[
+  [/^Choose the correct (.+)\.?$/i,(_,x)=>'Elige el/la '+x+' correcto/a.'],
+  [/^Select the correct (.+)\.?$/i,(_,x)=>'Selecciona el/la '+x+' correcto/a.'],
+  [/^Complete the sentence:?\s*(.*)$/i,(_,x)=>'Completa la oración: '+x],
+  [/^Complete the sentences:?\s*(.*)$/i,(_,x)=>'Completa las oraciones: '+x],
+  [/^Write (.+)$/i,(_,x)=>'Escribe '+x.replace(/one /i,'una ').replace(/a /i,'una ')],
+  [/^Read (.+)$/i,(_,x)=>'Lee '+x],
+  [/^Listen to (.+)$/i,(_,x)=>'Escucha '+x],
+  [/^Who is (.+)\?$/i,(_,x)=>'¿Quién es '+x+'?'],
+  [/^Who does (.+)\?$/i,(_,x)=>'¿Quién '+x+'?'],
+  [/^Who (.+)\?$/i,(_,x)=>'¿Quién '+x+'?'],
+  [/^Where does (.+)\?$/i,(_,x)=>'¿Dónde '+x+'?'],
+  [/^Where do (.+)\?$/i,(_,x)=>'¿Dónde '+x+'?'],
+  [/^Where is (.+)\?$/i,(_,x)=>'¿Dónde está '+x+'?'],
+  [/^When does (.+)\?$/i,(_,x)=>'¿Cuándo '+x+'?'],
+  [/^When do (.+)\?$/i,(_,x)=>'¿Cuándo '+x+'?'],
+  [/^Why does (.+)\?$/i,(_,x)=>'¿Por qué '+x+'?'],
+  [/^Why is (.+)\?$/i,(_,x)=>'¿Por qué '+x+'?'],
+  [/^How many (.+)\?$/i,(_,x)=>'¿Cuántos/as '+x+'?'],
+  [/^How often (.+)\?$/i,(_,x)=>'¿Con qué frecuencia '+x+'?'],
+  [/^How does (.+)\?$/i,(_,x)=>'¿Cómo '+x+'?'],
+  [/^How do (.+)\?$/i,(_,x)=>'¿Cómo '+x+'?'],
+  [/^What is (.+)\?$/i,(_,x)=>'¿Qué es '+x+'?'],
+  [/^What are (.+)\?$/i,(_,x)=>'¿Qué son '+x+'?'],
+  [/^What does (.+)\?$/i,(_,x)=>'¿Qué '+x+'?'],
+  [/^What do (.+)\?$/i,(_,x)=>'¿Qué '+x+'?'],
+  [/^Which (.+)\?$/i,(_,x)=>'¿Cuál '+x+'?'],
+  [/^Is (.+)\?$/i,(_,x)=>'¿'+x+'?'],
+  [/^Are (.+)\?$/i,(_,x)=>'¿'+x+'?']
+ ];
+ for(const [pattern,make] of patterns){const match=q.match(pattern);if(match)return make(...match);}
+ return 'Lee esta pregunta en inglés: '+q+' (Responde en inglés.)';
 }
 function eqQuestionMarkup(q,u){if(lang!=='es')return '<b>'+eqEsc(q)+'</b>';return '<b>'+eqEsc(eqQuestionEs(q,u))+'</b><span class="study-question-es">'+eqEsc(q)+'</span><small class="course-instruction question-task-es">'+(u&&u.level==='PREA1'?'Instrucción: responde en inglés con una palabra o frase corta.':'Instrucción: lee la pregunta en español y responde en inglés. Si hay opciones, selecciona una; si hay un espacio, escribe tu respuesta.')+'</small>';}
 
