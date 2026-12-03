@@ -742,7 +742,7 @@ const alphabetExamples=[["A","apple"],["B","book"],["C","cat"],["D","door"],["E"
 function speakLesson(text){if(!("speechSynthesis" in window)){alert("Audio playback is not supported in this browser.");return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.82;speechSynthesis.speak(u)}
 function buildAlphabet(){let g=$("alphabetGrid");if(!g)return;g.innerHTML="";alphabetExamples.forEach(([letter,word])=>{let b=document.createElement("button");b.className="letter-tile";b.innerHTML=letter+"<small>"+word+"</small>";b.setAttribute("aria-label","Listen to "+letter+" as in "+word);b.onclick=()=>speakLesson(letter+". "+word);g.appendChild(b)})}
 function openAlphabet(){ applyLearningLanguage(); $("home").classList.add("hidden");$("gamePanel").classList.remove("show");$("notebookPanel").classList.remove("show");$("lessonPanel").classList.add("show");buildAlphabet()}
-$("openAlphabetLesson").addEventListener("click",openAlphabet);
+const openAlphabetLessonButton=$("openAlphabetLesson");if(openAlphabetLessonButton)openAlphabetLessonButton.addEventListener("click",openAlphabet);
 $("lessonBack").addEventListener("click",()=>{$("lessonPanel").classList.remove("show");$("home").classList.remove("hidden")});
 $("playAlphabet").addEventListener("click",()=>speakLesson("A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z."));
 $("playVowels").addEventListener("click",()=>speakLesson("A, E, I, O, U."));
