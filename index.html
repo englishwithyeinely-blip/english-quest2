@@ -1937,6 +1937,32 @@ for(const [word,icon] of Object.entries(EQ_PREA1_PICTURE_EXTRA)){
  const original=eqVocabPicture;
 }
 
+
+/* Final Pre-A1 card polish: all remaining unit words receive a clear visual cue. */
+Object.assign(EQ_WORD_ES,{
+ "i'm fine, thank you.":"Estoy bien, gracias.","at seven o'clock":"a las siete en punto"
+});
+Object.assign(EQ_PREA1_PICTURE_EXTRA,{
+ "alphabet":"🔤","vowel":"🅰️","consonant":"🔡","letter name":"🔤","first":"🥇","last":"🏁","same":"🟰","different":"🔀",
+ "capital letter":"🔠","small letter":"🔡","alphabetical order":"🔤","spell":"📝","initial":"🔤","example":"💡","letter sound":"🔊","first letter":"🔤","last letter":"🔤",
+ "good morning":"🌅","good afternoon":"☀️","good evening":"🌆","goodbye":"👋","see you":"👋","thank you":"🙏","you’re welcome":"😊","sorry":"🙇","excuse me":"🙋","nice to meet you":"🤝","you":"🫵","am":"🧩","are":"🧩","how":"❓","good night":"🌙",
+ "how do you spell it?":"🔤","what is your name?":"🪪","my name is...":"🪪","nice to meet you too":"🤝","how are you today?":"🙂","i'm fine, thank you.":"😊","and you?":"❓","see you later":"👋","have a nice day":"🌞",
+ "zero":"0️⃣","one":"1️⃣","two":"2️⃣","three":"3️⃣","four":"4️⃣","five":"5️⃣","six":"6️⃣","seven":"7️⃣","eight":"8️⃣","nine":"9️⃣","ten":"🔟",
+ "eleven":"🔢","twelve":"🔢","thirteen":"🔢","twenty":"🔢","thirty":"🔢","forty":"🔢","fifty":"🔢","one hundred":"💯","years old":"🎂","fourteen":"🔢","fifteen":"🔢","sixteen":"🔢","seventeen":"🔢","eighteen":"🔢","nineteen":"🔢","sixty":"🔢","seventy":"🔢","eighty":"🔢","ninety":"🔢",
+ "how old are you?":"🎂","i am ... years old.":"🎂","second":"🥈","third":"🥉","fourth":"4️⃣","fifth":"5️⃣","sixth":"6️⃣","seventh":"7️⃣","eighth":"8️⃣","ninth":"9️⃣","tenth":"🔟","eleventh":"🔢","twelfth":"🔢","thirteenth":"🔢","fourteenth":"🔢","fifteenth":"🔢","twentieth":"🔢","twenty-first":"🔢","thirtieth":"🔢","one hundredth":"💯",
+ "red":"🟥","blue":"🟦","yellow":"🟨","green":"🟩","black":"⬛","white":"⬜","orange":"🟧","pink":"🩷","purple":"🟪","brown":"🟫","gray":"🩶",
+ "book":"📘","pen":"🖊️","pencil":"✏️","eraser":"🧽","desk":"🪑","chair":"🪑","bag":"🎒","school":"🏫",
+ "country":"🌎","nationality":"🧑‍🤝‍🧑","from":"📍","where":"📍","i am from...":"🌎","where are you from?":"🌎","flag":"🚩",
+ "job":"💼","doctor":"🩺","chef":"👨‍🍳","police officer":"👮","engineer":"🦺","worker":"🧰","manager":"💼","office":"🏢","hospital":"🏥","restaurant":"🍽️","what do you do?":"💼","work":"💼","actor":"🎭","actress":"🎭","what is your job?":"💼",
+ "family":"👨‍👩‍👧‍👦","mother":"👩","father":"👨","parent":"👪","sister":"👧","brother":"👦","grandmother":"👵","grandfather":"👴","aunt":"👩","uncle":"👨","cousin":"🧑","daughter":"👧","son":"👦","baby":"👶","my":"🫶","your":"🫵","his":"👨","her":"👩","he":"👨","she":"👩","parents":"👪","children":"🧒","grandparents":"👵","family member":"👪","who is this?":"❓","this is my...":"👪","husband":"👨","wife":"👩","niece":"👧","nephew":"👦",
+ "head":"🙂","hair":"💇","eyes":"👀","ears":"👂","nose":"👃","mouth":"👄","face":"🙂","hand":"✋","arm":"💪","leg":"🦵","foot":"🦶","feet":"🦶","body":"🧍","fine":"🙂","sick":"🤒","elbow":"💪","neck":"🧣",
+ "animal":"🐾","dog":"🐶","cat":"🐱","toy":"🧸","car":"🚗","teddy bear":"🧸","big":"🐘","small":"🐭","fast":"⚡","slow":"🐢","has got":"🧩","train toy":"🚂",
+ "food":"🍽️","drink":"🥤","water":"💧","milk":"🥛","juice":"🧃","coffee":"☕","tea":"🍵","bread":"🍞","beans":"🫘","eggs":"🥚","chicken":"🍗","apple":"🍎","banana":"🍌","vegetables":"🥦","i like":"❤️","i would like":"🙏","delicious":"😋",
+ "t-shirt":"👕","pants":"👖","jeans":"👖","hat":"🧢","coat":"🧥","wear":"👚","rainy":"🌧️","hot":"🥵","cold":"🥶","weather":"🌤️","it is raining":"🌧️","it is sunny":"☀️","warm":"🌤️","cool":"🌥️",
+ "wake up":"⏰","get up":"⏰","wash":"🧼","brush my teeth":"🪥","eat breakfast":"🍳","go to school":"🎒","study":"📚","have lunch":"🥪","go home":"🏠","play":"⚽","read":"📖","eat dinner":"🍽️","go to bed":"🛏️","morning":"🌅","afternoon":"☀️","evening":"🌆","night":"🌙","today":"📅","then":"➡️","get dressed":"👕","go to work":"💼","at seven o'clock":"🕖","in the morning":"🌅","in the afternoon":"☀️","in the evening":"🌆","have breakfast":"🍳","do homework":"✏️","watch tv":"📺","go to sleep":"😴","at night":"🌙",
+ "monday":"📅","tuesday":"📅","wednesday":"📅","thursday":"📅","friday":"📅","saturday":"📅","sunday":"📅"
+});
+
 function eqPreA1QuestionEs(q){
  const exact={
  "Where are the letters?":"¿Dónde están las letras?",
