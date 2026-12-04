@@ -855,7 +855,7 @@ function applyLearningLanguage(){
   else el.textContent=spanish?es:en;
  });
 }
-$("langToggle")?.addEventListener("click",()=>{lang=lang==="en"?"es":"en";applyLearningLanguage();applyNumbersLanguage();if(eqCurrentUnit)eqOpen(eqCurrentUnit.id)});
+
 
 function startGame(type,stage=1){game=type;gameStage=stage;$("stagePanel").classList.remove("show");$("gamePanel").classList.add("show");const count=stageCounts[stage-1];questions=[...bank[level][type]].sort(()=>Math.random()-.5).slice(0,Math.min(count,bank[level][type].length));index=0;score=0;$("home").classList.add("hidden");$("gamePanel").classList.add("show");$("playArea").classList.remove("hidden");$("resultArea").classList.add("hidden");$("gameTitle").textContent=(level==="PREA1"?"🌱 Starter · ":"")+titles[type];render()}
 function render(){selected=null;locked=false;chosenWords=[];$("saveWordBtn").classList.toggle("hidden",game!=="vocab");$("feedback").textContent="";$("feedback").className="feedback";$("checkBtn").disabled=true;$("checkBtn").classList.remove("hidden");$("nextBtn").classList.add("hidden");$("questionCount").textContent=`Question ${index+1} of ${questions.length}`;$("roundScore").textContent="⭐ "+score;$("progressFill").style.width=(index/questions.length*100)+"%";
@@ -962,6 +962,22 @@ const topicBanks={
 function renderTopicVocab(id,items){const el=$(id);if(!el)return;el.innerHTML="";items.forEach(([word,meaning])=>{const b=document.createElement("button");b.className="listen-btn";b.style.margin="4px";b.innerHTML="<strong>"+word+"</strong><small style='display:block;color:#667b9d'>"+meaning+"</small>";b.title="Listen: "+word;b.addEventListener("click",()=>speakLesson(word));el.appendChild(b)})}
 function openTopic(id){["lessonPanel","numbersPanel","colorsPanel","countriesPanel","jobsPanel","notebookPanel","gamePanel"].forEach(x=>$(x)?.classList.remove("show"));$("home").classList.add("hidden");$(id+"Panel").classList.add("show");applyTopicLanguage()}
 function applyTopicLanguage(){if($("stagePanel")?.classList.contains("show"))renderStages();document.querySelectorAll("[data-en][data-es]").forEach(el=>{el.textContent=lang==="es"?el.dataset.es:el.dataset.en});document.querySelectorAll("[data-en-placeholder][data-es-placeholder]").forEach(el=>{el.placeholder=lang==="es"?el.dataset.esPlaceholder:el.dataset.enPlaceholder})}
+function applyAllLanguages(){
+ document.documentElement.lang=lang==="es"?"es":"en";
+ applyLearningLanguage();
+ applyNumbersLanguage();
+ applyTopicLanguage();
+ if($("stagePanel")?.classList.contains("show"))renderStages();
+ if(typeof eqRender==="function")eqRender();
+ const hubSub=document.getElementById("courseHubSubtitle");
+ if(hubSub)hubSub.textContent=lang==="es"?"48 unidades progresivas · Gramática · Vocabulario · Lectura · Comprensión auditiva · Expresión oral · Escritura":"48 progressive units · Grammar · Vocabulary · Reading · Listening · Speaking · Writing";
+ if(typeof eqCurrentUnit!=="undefined"&&eqCurrentUnit)eqOpen(eqCurrentUnit.id);
+}
+$("langToggle")?.addEventListener("click",()=>{
+ lang=lang==="en"?"es":"en";
+ applyAllLanguages();
+});
+
 renderTopicVocab("colorsVocab",topicBanks.colors.vocab);renderTopicVocab("colorsObjects",topicBanks.colors.objects);
 renderTopicVocab("countriesVocab",topicBanks.countries.vocab);renderTopicVocab("nationalitiesVocab",topicBanks.countries.nationalities);
 renderTopicVocab("familyVocab",topicBanks.family.vocab);renderTopicVocab("peopleVocab",topicBanks.family.people);
@@ -991,7 +1007,7 @@ $("colorsModel").onclick=()=>speakLesson("The book is blue. The clock is round."
 let topicRecorder=null,topicStream=null,topicChunks=[],topicUrls={};
 document.querySelectorAll(".topic-record").forEach(b=>b.addEventListener("click",async()=>{const unit=b.dataset.unit,status=$(unit+"RecordStatus"),stop=document.querySelector('.topic-stop[data-unit="'+unit+'"]');if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){status.textContent=lang==="es"?"La grabación no está disponible en este navegador. Usa un navegador reciente y HTTPS.":"Recording is unavailable. Use a recent browser and HTTPS.";return}try{topicStream=await navigator.mediaDevices.getUserMedia({audio:true});topicChunks=[];topicRecorder=new MediaRecorder(topicStream);topicRecorder.ondataavailable=e=>{if(e.data.size)topicChunks.push(e.data)};topicRecorder.onstop=()=>{const blob=new Blob(topicChunks,{type:topicRecorder.mimeType||"audio/webm"});if(topicUrls[unit])URL.revokeObjectURL(topicUrls[unit]);topicUrls[unit]=URL.createObjectURL(blob);$(unit+"Audio").src=topicUrls[unit];$(unit+"Audio").classList.remove("hidden");topicStream?.getTracks().forEach(t=>t.stop());status.textContent=lang==="es"?"Grabación lista. Escúchate e inténtalo otra vez.":"Recording ready. Listen to yourself and try again."};topicRecorder.start();b.disabled=true;stop.classList.remove("hidden");status.textContent=lang==="es"?"Grabando…":"Recording…";stop.onclick=()=>{if(topicRecorder&&topicRecorder.state!=="inactive"){topicRecorder.stop();b.disabled=false;stop.classList.add("hidden")}}}catch(e){status.textContent=lang==="es"?"No se concedió acceso al micrófono.":"Microphone permission was not granted."}}));
 
-$("langToggle")?.addEventListener("click",()=>{applyLearningLanguage();applyNumbersLanguage();applyTopicLanguage();if($("stagePanel").classList.contains("show"))renderStages();if(typeof eqRender==="function")eqRender();const hubSub=document.getElementById("courseHubSubtitle");if(hubSub)hubSub.textContent=lang==='es'?'48 unidades progresivas · Gramática · Vocabulario · Lectura · Comprensión auditiva · Expresión oral · Escritura':'48 progressive units · Grammar · Vocabulary · Reading · Listening · Speaking · Writing';if(typeof eqCurrentUnit!=="undefined"&&eqCurrentUnit)eqOpen(eqCurrentUnit.id)});
+
 </script>
 
 <script>
