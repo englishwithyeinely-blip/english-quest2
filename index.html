@@ -2863,22 +2863,26 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
  const signOutBtn = document.getElementById("eqCloudSignOut");
  const emailEl = document.getElementById("eqCloudEmail");
  const passwordEl = document.getElementById("eqCloudPassword");
- const setStatus = (message, bad=false) => { statusEl.textContent=message; statusEl.style.color=bad?"#b94d65":"#42628d"; };
+ const setStatus = (message,bad=false) => { statusEl.textContent=message; statusEl.style.color=bad?"#b94d65":"#42628d"; };
  if (!window.supabase || SUPABASE_PUBLISHABLE_KEY.startsWith("PASTE_")) {
    setStatus("One setup step remains: add your Supabase Publishable key in the website code. Your progress still saves on this device.");
    signInBtn.disabled=true; signUpBtn.disabled=true; return;
  }
- const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
- const keys = ["englishQuestFullCourseProgressV1","eq_game_progress","eq_total","eq_best"];
- let currentUser = null, syncTimer = null, syncing = false;
- const readLocal = () => ({
-   course_progress: safeJson(localStorage.getItem(keys[0]), {}),
-   game_progress: safeJson(localStorage.getItem(keys[1]), {}),
-   total_points: Number(localStorage.getItem(keys[2])||0),
-   best_score: Number(localStorage.getItem(keys[3])||0)
- });
+ const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ const keys=["englishQuestFullCourseProgressV1","eq_game_progress","eq_total","eq_best"];
+ const GUEST_KEY="eq_guest_progress_v1";
+ const USER_BACKUP_PREFIX="eq_user_progress_v1_";
+ let currentUser=null,syncTimer=null,syncing=false,sessionVersion=0;
  function safeJson(value,fallback){try{return JSON.parse(value||"")}catch(e){return fallback}}
- function mergeObjects(remote,local){return Object.assign({},remote&&typeof remote==="object"?remote:{},local&&typeof local==="object"?local:{})}
+ const emptyData=()=>({course_progress:{},game_progress:{},total_points:0,best_score:0});
+ function readLocal(){return {
+   course_progress:safeJson(localStorage.getItem(keys[0]),{}),
+   game_progress:safeJson(localStorage.getItem(keys[1]),{}),
+   total_points:Number(localStorage.getItem(keys[2])||0),
+   best_score:Number(localStorage.getItem(keys[3])||0)
+ };}
+ function readBackup(key){return safeJson(localStorage.getItem(key),null)}
+ function writeBackup(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}}
  function saveLocal(data){
    syncing=true;
    try{
@@ -2886,18 +2890,26 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
      localStorage.setItem(keys[1],JSON.stringify(data.game_progress||{}));
      localStorage.setItem(keys[2],String(Math.max(0,Number(data.total_points)||0)));
      localStorage.setItem(keys[3],String(Math.max(0,Number(data.best_score)||0)));
-     if(typeof eqProgress!=="undefined"){eqProgress=data.course_progress||{};if(typeof eqRender==="function")eqRender()}
+     if(typeof eqProgress!=="undefined"){eqProgress=data.course_progress||{};if(typeof eqRender==="function")eqRender();}
      if(typeof gameProgress!=="undefined")gameProgress=data.game_progress||{};
      if(typeof total!=="undefined")total=Math.max(0,Number(data.total_points)||0);
      if(typeof best!=="undefined")best=Math.max(0,Number(data.best_score)||0);
      if(typeof stats==="function")stats();
    } finally {syncing=false}
+   if(currentUser)writeBackup(USER_BACKUP_PREFIX+currentUser.id,readLocal());
+   else writeBackup(GUEST_KEY,readLocal());
+ }
+ function updateAccountControls(){
+   signOutBtn.hidden=!currentUser;signInBtn.hidden=!!currentUser;signUpBtn.hidden=!!currentUser;
+   emailEl.disabled=!!currentUser;passwordEl.disabled=!!currentUser;
  }
  async function uploadProgress(){
-   if(!currentUser||syncing)return;
+   const user=currentUser;
+   if(!user||syncing)return;
    const d=readLocal();
+   writeBackup(USER_BACKUP_PREFIX+user.id,d);
    const {error}=await client.from("student_progress").upsert({
-     user_id:currentUser.id,course_progress:d.course_progress,game_progress:d.game_progress,
+     user_id:user.id,course_progress:d.course_progress,game_progress:d.game_progress,
      total_points:d.total_points,best_score:d.best_score,updated_at:new Date().toISOString()
    },{onConflict:"user_id"});
    if(error)throw error;
@@ -2905,38 +2917,53 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
  function scheduleSync(){
    if(!currentUser||syncing)return;
    clearTimeout(syncTimer);
-   syncTimer=setTimeout(async()=>{try{await uploadProgress();setStatus("✓ Progress saved securely to your account.")}catch(e){setStatus("Could not sync yet: "+e.message,true)}},900);
+   syncTimer=setTimeout(async()=>{
+     const userId=currentUser&&currentUser.id;
+     try{await uploadProgress();if(currentUser&&currentUser.id===userId)setStatus("✓ Progress saved to this student's account.");}
+     catch(e){if(currentUser&&currentUser.id===userId)setStatus("Could not sync yet: "+e.message,true);}
+   },900);
  }
- async function loadCloud(){
-   const {data,error}=await client.from("student_progress").select("*").eq("user_id",currentUser.id).maybeSingle();
+ async function loadCloud(user,version){
+   const {data,error}=await client.from("student_progress").select("*").eq("user_id",user.id).maybeSingle();
    if(error)throw error;
-   const local=readLocal();
-   if(!data){await uploadProgress();return}
-   const merged={
-     course_progress:mergeObjects(data.course_progress,local.course_progress),
-     game_progress:mergeObjects(data.game_progress,local.game_progress),
-     total_points:Math.max(Number(data.total_points)||0,local.total_points),
-     best_score:Math.max(Number(data.best_score)||0,local.best_score)
-   };
-   saveLocal(merged);
-   await uploadProgress();
+   if(version!==sessionVersion||!currentUser||currentUser.id!==user.id)return;
+   // Cloud data belongs to this account and is authoritative. Only restore a
+   // device backup when it was previously saved under this exact Supabase UID.
+   const backup=readBackup(USER_BACKUP_PREFIX+user.id);
+   const restored=data?{
+     course_progress:data.course_progress||{},game_progress:data.game_progress||{},
+     total_points:Number(data.total_points)||0,best_score:Number(data.best_score)||0
+   }:(backup||emptyData());
+   saveLocal(restored);
+   if(!data)await uploadProgress();
+ }
+ async function activateUser(user){
+   const version=++sessionVersion;
+   clearTimeout(syncTimer);
+   currentUser=user||null;
+   updateAccountControls();
+   if(currentUser){
+     setStatus("Loading this student's progress…");
+     await loadCloud(currentUser,version);
+     if(version===sessionVersion&&currentUser)setStatus("Signed in as "+currentUser.email+". This account's progress is loaded.");
+   }else{
+     saveLocal(readBackup(GUEST_KEY)||emptyData());
+     setStatus("Not signed in. Guest progress is saved on this device only.");
+   }
  }
  async function refreshSession(){
    const {data,error}=await client.auth.getSession();
    if(error)throw error;
-   currentUser=data.session?.user||null;
-   signOutBtn.hidden=!currentUser;
-   signInBtn.hidden=!!currentUser; signUpBtn.hidden=!!currentUser;
-   emailEl.disabled=!!currentUser;passwordEl.disabled=!!currentUser;
-   if(currentUser){await loadCloud();setStatus("Signed in as "+currentUser.email+". Your progress is syncing.");}
-   else setStatus("Not signed in. Progress is saved on this device only.");
+   await activateUser(data.session?.user||null);
  }
+ // Preserve existing guest work separately before an account is loaded.
+ if(!localStorage.getItem(GUEST_KEY))writeBackup(GUEST_KEY,readLocal());
  signInBtn.addEventListener("click",async()=>{
    const email=emailEl.value.trim(),password=passwordEl.value;
    if(!email||!password){setStatus("Enter your email and password.",true);return}
    signInBtn.disabled=true;
-   try{const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;await refreshSession()}
-   catch(e){setStatus(e.message,true)}finally{signInBtn.disabled=false}
+   try{const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;await refreshSession();}
+   catch(e){setStatus(e.message,true)}finally{signInBtn.disabled=false;}
  });
  signUpBtn.addEventListener("click",async()=>{
    const email=emailEl.value.trim(),password=passwordEl.value;
@@ -2946,24 +2973,30 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
    try{
      const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
      if(error)throw error;
-     if(data.session){await refreshSession()}else setStatus("Account created. Check your email to confirm the account, then sign in.");
-   }catch(e){setStatus(e.message,true)}finally{signUpBtn.disabled=false}
+     if(data.session)await refreshSession();
+     else setStatus("Account created. Check your email to confirm the account, then sign in.");
+   }catch(e){setStatus(e.message,true)}finally{signUpBtn.disabled=false;}
  });
  signOutBtn.addEventListener("click",async()=>{
-   try{await uploadProgress();const {error}=await client.auth.signOut();if(error)throw error;currentUser=null;await refreshSession()}
-   catch(e){setStatus(e.message,true)}
+   signOutBtn.disabled=true;
+   try{
+     await uploadProgress();
+     const {error}=await client.auth.signOut();if(error)throw error;
+     await refreshSession();
+   }catch(e){setStatus(e.message,true)}finally{signOutBtn.disabled=false;}
  });
  client.auth.onAuthStateChange((_event,session)=>{
-   currentUser=session?.user||null;
-   signOutBtn.hidden=!currentUser;signInBtn.hidden=!!currentUser;signUpBtn.hidden=!!currentUser;
-   emailEl.disabled=!!currentUser;passwordEl.disabled=!!currentUser;
-   if(currentUser)setTimeout(()=>loadCloud().then(()=>setStatus("✓ Signed in. Cloud progress is ready.")).catch(e=>setStatus(e.message,true)),0);
-   else setStatus("Not signed in. Progress is saved on this device only.");
+   const user=session?.user||null;
+   activateUser(user).catch(e=>setStatus("Could not load this account's progress: "+e.message,true));
  });
  const originalSetItem=Storage.prototype.setItem;
  Storage.prototype.setItem=function(key,value){
    const result=originalSetItem.call(this,key,value);
-   if(this===localStorage&&keys.includes(key))scheduleSync();
+   if(this===localStorage&&keys.includes(key)){
+     if(currentUser)writeBackup(USER_BACKUP_PREFIX+currentUser.id,readLocal());
+     else writeBackup(GUEST_KEY,readLocal());
+     scheduleSync();
+   }
    return result;
  };
  refreshSession().catch(e=>setStatus("Connection error: "+e.message,true));
