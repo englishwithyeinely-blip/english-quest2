@@ -367,6 +367,15 @@ footer{color:#8b7890}
 .grammar-write{padding-top:14px;border-top:1px solid #eadce8}
 @media(max-width:650px){.grammar-table-row{grid-template-columns:1fr;gap:4px}.grammar-extras{grid-template-columns:1fr}.grammar-practice-item{grid-template-columns:1fr}.course-dialog,.course-dialog p,.course-dialog li{font-size:16px}}
 
+
+/* Student progress dashboard and sequential unit locks */
+.eq-student-progress{margin:18px 0 24px;padding:20px 22px;border:1px solid #efd5e5;border-radius:24px;background:linear-gradient(115deg,#fff0f8,#eef7ff);box-shadow:0 8px 22px rgba(32,67,125,.06)}
+.eq-progress-top{display:flex;align-items:center;justify-content:space-between;gap:16px}.eq-progress-top>div:first-child{display:grid;gap:4px}.eq-progress-kicker{font-size:11px;font-weight:900;letter-spacing:1.5px;color:#bd548f}.eq-progress-top strong{font-size:36px;line-height:1.1;color:#073a83}.eq-progress-sub{font-size:13px;color:#667b9d}
+.eq-progress-ring{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#e34898 var(--progress),#dceaf5 0);position:relative;flex:0 0 auto}.eq-progress-ring:before{content:"";position:absolute;inset:6px;border-radius:50%;background:white}.eq-progress-ring span{position:relative;font-size:22px}
+.eq-progress-bar,.eq-mini-track{height:9px;border-radius:99px;background:#e8edf5;overflow:hidden}.eq-progress-bar{margin:15px 0}.eq-progress-bar span,.eq-mini-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e34898,#4aa6e8);transition:width .25s}
+.eq-level-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.eq-level-progress-item>div:first-child{display:flex;justify-content:space-between;gap:5px;font-size:11px;color:#365b91;margin-bottom:6px}.eq-mini-track{height:6px}.eq-next-step{font-size:13px;font-weight:900;color:#164987;margin:15px 0 0}
+.unit-card.is-complete{border-color:#a8d3b5;background:#fbfffc}.unit-card.is-locked{opacity:.66;background:#f8f9fc}.unit-card.is-locked .unit-open{background:#edf0f5;color:#78869b;cursor:not-allowed}.unit-card.is-complete .unit-open{background:#e4f4e9;color:#286b43}.course-levels button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:650px){.eq-student-progress{padding:17px}.eq-level-progress{grid-template-columns:repeat(2,minmax(0,1fr))}.eq-progress-top strong{font-size:31px}}
 </style>
 </head>
 <body>
@@ -415,6 +424,7 @@ footer{color:#8b7890}
 
 
 <section class="course-hub" id="fullCourseHub">
+ <section class="eq-student-progress" id="eqStudentProgress" aria-live="polite"></section>
  <div class="course-heading"><h2>📚 English Quest · Complete Course</h2><span class="unit-meta">PRE-A1 · A1 · A2 · B1</span></div>
  <p id="courseHubSubtitle">48 progressive units · Grammar · Vocabulary · Reading · Listening · Speaking · Writing</p>
  <div class="course-levels" id="courseLevelButtons"></div>
@@ -1021,25 +1031,34 @@ try{eqProgress=JSON.parse(localStorage.getItem(EQ_STORE)||"{}")}catch(e){eqProgr
 let eqCurrentLevel="PREA1", eqCurrentUnit=null;
 const eqDone = id => !!eqProgress[id]?.completed;
 function eqSave(){try{localStorage.setItem(EQ_STORE,JSON.stringify(eqProgress))}catch(e){}}
-// Teacher preview: all course levels are visible; completion tracking remains unchanged.
-const EQ_TEACHER_PREVIEW_ALL_LEVELS=true;
+// Sequential student progression: each unit unlocks after the previous unit is completed.
+function eqUnits(level){return EQ_COURSE.filter(u=>u.level===level).sort((a,b)=>a.number-b.number)}
 function eqUnlocked(level){
- if(EQ_TEACHER_PREVIEW_ALL_LEVELS)return true;
  const i=EQ_LEVELS.indexOf(level); if(i<=0)return true;
- const prev=EQ_LEVELS[i-1], units=EQ_COURSE.filter(u=>u.level===prev);
- return units.every(u=>eqDone(u.id));
+ return eqUnits(EQ_LEVELS[i-1]).every(u=>eqDone(u.id));
+}
+function eqUnitUnlocked(unit){
+ const units=eqUnits(unit.level), index=units.findIndex(u=>u.id===unit.id);
+ if(index<0)return false;
+ if(index===0)return eqUnlocked(unit.level);
+ return eqDone(units[index-1].id);
 }
 function eqRender(){
  const b=document.getElementById("courseLevelButtons"), g=document.getElementById("courseUnitGrid");
- b.innerHTML=EQ_LEVELS.map(l=>`<button type="button" class="${l===eqCurrentLevel?'active':''}" data-eq-level="${l}" ${eqUnlocked(l)?'':'disabled title="Complete the previous level to unlock"'}>${lang==='es'?EQ_NAMES_ES[l]:EQ_NAMES[l]} ${eqUnlocked(l)?'':'🔒'}</button>`).join("");
- b.querySelectorAll("button[data-eq-level]").forEach(x=>x.addEventListener("click",()=>{eqCurrentLevel=x.dataset.eqLevel;eqRender()}));
- const units=EQ_COURSE.filter(u=>u.level===eqCurrentLevel);
- const done=units.filter(u=>eqDone(u.id)).length;
- document.getElementById("courseProgressText").textContent=lang==='es'?`${done} de ${units.length} unidades completadas · ${Object.values(eqProgress).filter(x=>x.completed).length}/48 en total`:`${done} of ${units.length} units completed · ${Object.values(eqProgress).filter(x=>x.completed).length}/48 total`;
+ const allDone=EQ_COURSE.filter(u=>eqDone(u.id)).length, overall=Math.round(allDone/Math.max(1,EQ_COURSE.length)*100);
+ const dashboard=document.getElementById("eqStudentProgress");
+ if(dashboard){
+  const next=EQ_COURSE.find(u=>!eqDone(u.id)&&eqUnitUnlocked(u));
+  dashboard.innerHTML=`<div class="eq-progress-top"><div><span class="eq-progress-kicker">${lang==='es'?'TU PROGRESO':'YOUR PROGRESS'}</span><strong>${overall}%</strong><span class="eq-progress-sub">${allDone}/${EQ_COURSE.length} ${lang==='es'?'unidades completadas':'units completed'}</span></div><div class="eq-progress-ring" style="--progress:${overall*3.6}deg"><span>🏆</span></div></div><div class="eq-progress-bar"><span style="width:${overall}%"></span></div><div class="eq-level-progress">${EQ_LEVELS.map(level=>{const us=eqUnits(level),n=us.filter(u=>eqDone(u.id)).length,p=Math.round(n/Math.max(1,us.length)*100);return `<div class="eq-level-progress-item"><div><b>${lang==='es'?EQ_NAMES_ES[level]:EQ_NAMES[level]}</b><span>${n}/${us.length}</span></div><div class="eq-mini-track"><span style="width:${p}%"></span></div></div>`}).join('')}</div><p class="eq-next-step">${next?(lang==='es'?'Siguiente: ':'Up next: ')+eqEsc(next.title):(lang==='es'?'¡Has completado todo el curso!':'You completed the whole course!')}</p>`;
+ }
+ b.innerHTML=EQ_LEVELS.map(l=>{const unlocked=eqUnlocked(l);return `<button type="button" class="${l===eqCurrentLevel?'active':''}" data-eq-level="${l}" ${unlocked?'':'disabled title="Complete the previous level to unlock"'}>${lang==='es'?EQ_NAMES_ES[l]:EQ_NAMES[l]} ${unlocked?'':'🔒'}</button>`}).join("");
+ b.querySelectorAll("button[data-eq-level]").forEach(x=>x.addEventListener("click",()=>{if(x.disabled)return;eqCurrentLevel=x.dataset.eqLevel;eqRender()}));
+ const units=eqUnits(eqCurrentLevel),done=units.filter(u=>eqDone(u.id)).length,totalDone=EQ_COURSE.filter(u=>eqDone(u.id)).length;
+ document.getElementById("courseProgressText").textContent=lang==='es'?`${done} de ${units.length} unidades completadas · ${totalDone}/${EQ_COURSE.length} en total`:`${done} of ${units.length} units completed · ${totalDone}/${EQ_COURSE.length} total`;
  g.classList.remove("prea1-unit-list");
- g.innerHTML=units.map(u=>`<article class="unit-card"><div class="unit-card-copy"><div class="unit-meta">${u.level} · ${lang==='es'?'UNIDAD':'UNIT'} ${u.number} ${eqDone(u.id)?(lang==='es'?'· ✓ COMPLETADA':'· ✓ COMPLETED'):''}</div><h3>${u.title}</h3><p>${lang==='es'?(u.goalEs||u.goal):u.goal}</p></div><button type="button" class="unit-open" data-eq-open="${u.id}">${lang==='es'?'Abrir unidad':'Open Unit'} ${u.number} →</button></article>`).join("");
- g.querySelectorAll("[data-eq-open]").forEach(x=>x.addEventListener("click",e=>{e.stopPropagation();eqOpen(x.dataset.eqOpen)}));
- g.querySelectorAll('.unit-card').forEach(card=>{card.style.cursor='pointer';card.setAttribute('tabindex','0');card.addEventListener('click',()=>eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen)}})});
+ g.innerHTML=units.map(u=>{const completed=eqDone(u.id),unlocked=eqUnitUnlocked(u),status=completed?(lang==='es'?'✓ COMPLETADA':'✓ COMPLETED'):unlocked?(lang==='es'?'DISPONIBLE':'UNLOCKED'):(lang==='es'?'🔒 BLOQUEADA':'🔒 LOCKED');return `<article class="unit-card ${completed?'is-complete':''} ${unlocked?'':'is-locked'}"><div class="unit-card-copy"><div class="unit-meta">${u.level} · ${lang==='es'?'UNIDAD':'UNIT'} ${u.number} · ${status}</div><h3>${eqEsc(u.title)}</h3><p>${eqEsc(lang==='es'?(u.goalEs||u.goal):u.goal)}</p></div><button type="button" class="unit-open" data-eq-open="${u.id}" ${unlocked?'':'disabled'}>${completed?(lang==='es'?'Repasar unidad':'Review unit'):unlocked?(lang==='es'?'Comenzar unidad':'Start unit'):(lang==='es'?'Completa la unidad anterior':'Complete previous unit')} ${unlocked?'→':'🔒'}</button></article>`}).join("");
+ g.querySelectorAll("[data-eq-open]").forEach(x=>x.addEventListener("click",e=>{e.stopPropagation();if(!x.disabled)eqOpen(x.dataset.eqOpen)}));
+ g.querySelectorAll('.unit-card:not(.is-locked)').forEach(card=>{card.style.cursor='pointer';card.setAttribute('tabindex','0');card.addEventListener('click',()=>eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen)}})});
 }
 const eqEsc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function eqSpanishSupport(u){return lang==='es'}
@@ -2720,6 +2739,7 @@ function eqGrammarCheck(){
 
 function eqOpen(id){
  eqCurrentUnit=EQ_COURSE.find(u=>u.id===id); if(!eqCurrentUnit)return;
+ if(!eqUnitUnlocked(eqCurrentUnit)){alert(lang==='es'?'Esta unidad está bloqueada. Completa la unidad anterior para desbloquearla.':'This unit is locked. Complete the previous unit to unlock it.');return;}
  const u=eqCurrentUnit, es=eqSpanishSupport(u), help=eqGrammarHelp(u,es);
  const t=(en,sp)=>es?sp:en;
  const speak=(txt,rate=0.94)=>{if('speechSynthesis' in window){speechSynthesis.cancel();const a=new SpeechSynthesisUtterance(txt);a.lang='en-US';a.rate=rate;a.pitch=1.02;const voice=eqPreferredEnglishVoice();if(voice)a.voice=voice;speechSynthesis.speak(a)}else alert(t('Audio playback is not available in this browser.','La reproducción de audio no está disponible en este navegador.'))};
