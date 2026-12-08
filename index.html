@@ -1033,16 +1033,9 @@ const eqDone = id => !!eqProgress[id]?.completed;
 function eqSave(){try{localStorage.setItem(EQ_STORE,JSON.stringify(eqProgress))}catch(e){}}
 // Sequential student progression: each unit unlocks after the previous unit is completed.
 function eqUnits(level){return EQ_COURSE.filter(u=>u.level===level).sort((a,b)=>a.number-b.number)}
-function eqUnlocked(level){
- const i=EQ_LEVELS.indexOf(level); if(i<=0)return true;
- return eqUnits(EQ_LEVELS[i-1]).every(u=>eqDone(u.id));
-}
-function eqUnitUnlocked(unit){
- const units=eqUnits(unit.level), index=units.findIndex(u=>u.id===unit.id);
- if(index<0)return false;
- if(index===0)return eqUnlocked(unit.level);
- return eqDone(units[index-1].id);
-}
+// All course levels and units are open for independent study.
+function eqUnlocked(level){return EQ_LEVELS.includes(level)}
+function eqUnitUnlocked(unit){return EQ_COURSE.some(u=>u.id===unit.id)}
 function eqRender(){
  const b=document.getElementById("courseLevelButtons"), g=document.getElementById("courseUnitGrid");
  const allDone=EQ_COURSE.filter(u=>eqDone(u.id)).length, overall=Math.round(allDone/Math.max(1,EQ_COURSE.length)*100);
@@ -1056,7 +1049,7 @@ function eqRender(){
  const units=eqUnits(eqCurrentLevel),done=units.filter(u=>eqDone(u.id)).length,totalDone=EQ_COURSE.filter(u=>eqDone(u.id)).length;
  document.getElementById("courseProgressText").textContent=lang==='es'?`${done} de ${units.length} unidades completadas · ${totalDone}/${EQ_COURSE.length} en total`:`${done} of ${units.length} units completed · ${totalDone}/${EQ_COURSE.length} total`;
  g.classList.remove("prea1-unit-list");
- g.innerHTML=units.map(u=>{const completed=eqDone(u.id),unlocked=eqUnitUnlocked(u),status=completed?(lang==='es'?'✓ COMPLETADA':'✓ COMPLETED'):unlocked?(lang==='es'?'DISPONIBLE':'UNLOCKED'):(lang==='es'?'🔒 BLOQUEADA':'🔒 LOCKED');return `<article class="unit-card ${completed?'is-complete':''} ${unlocked?'':'is-locked'}"><div class="unit-card-copy"><div class="unit-meta">${u.level} · ${lang==='es'?'UNIDAD':'UNIT'} ${u.number} · ${status}</div><h3>${eqEsc(u.title)}</h3><p>${eqEsc(lang==='es'?(u.goalEs||u.goal):u.goal)}</p></div><button type="button" class="unit-open" data-eq-open="${u.id}" ${unlocked?'':'disabled'}>${completed?(lang==='es'?'Repasar unidad':'Review unit'):unlocked?(lang==='es'?'Comenzar unidad':'Start unit'):(lang==='es'?'Completa la unidad anterior':'Complete previous unit')} ${unlocked?'→':'🔒'}</button></article>`}).join("");
+ g.innerHTML=units.map(u=>{const completed=eqDone(u.id),unlocked=eqUnitUnlocked(u),status=completed?(lang==='es'?'✓ COMPLETADA':'✓ COMPLETED'):(lang==='es'?'DISPONIBLE':'AVAILABLE');return `<article class="unit-card ${completed?'is-complete':''} ${unlocked?'':'is-locked'}"><div class="unit-card-copy"><div class="unit-meta">${u.level} · ${lang==='es'?'UNIDAD':'UNIT'} ${u.number} · ${status}</div><h3>${eqEsc(u.title)}</h3><p>${eqEsc(lang==='es'?(u.goalEs||u.goal):u.goal)}</p></div><button type="button" class="unit-open" data-eq-open="${u.id}" ${unlocked?'':'disabled'}>${completed?(lang==='es'?'Repasar unidad':'Review unit'):unlocked?(lang==='es'?'Comenzar unidad':'Start unit'):(lang==='es'?'Completa la unidad anterior':'Complete previous unit')} ${unlocked?'→':'🔒'}</button></article>`}).join("");
  g.querySelectorAll("[data-eq-open]").forEach(x=>x.addEventListener("click",e=>{e.stopPropagation();if(!x.disabled)eqOpen(x.dataset.eqOpen)}));
  g.querySelectorAll('.unit-card:not(.is-locked)').forEach(card=>{card.style.cursor='pointer';card.setAttribute('tabindex','0');card.addEventListener('click',()=>eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();eqOpen(card.querySelector('[data-eq-open]').dataset.eqOpen)}})});
 }
