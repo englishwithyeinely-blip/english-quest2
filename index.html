@@ -2868,23 +2868,33 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
  let currentUser=null,syncTimer=null,syncing=false,sessionVersion=0;
  function safeJson(value,fallback){try{return JSON.parse(value||"")}catch(e){return fallback}}
  const emptyData=()=>({course_progress:{},game_progress:{},total_points:0,best_score:0});
- function readLocal(){return {
-   course_progress:safeJson(localStorage.getItem(keys[0]),{}),
-   game_progress:safeJson(localStorage.getItem(keys[1]),{}),
-   total_points:Number(localStorage.getItem(keys[2])||0),
-   best_score:Number(localStorage.getItem(keys[3])||0)
- };}
+ function readLocal(){
+   const game=safeJson(localStorage.getItem(keys[1]),{});
+   game.__flashcards=safeJson(localStorage.getItem("eq_notebook"),[]);
+   return {
+     course_progress:safeJson(localStorage.getItem(keys[0]),{}),
+     game_progress:game,
+     total_points:Number(localStorage.getItem(keys[2])||0),
+     best_score:Number(localStorage.getItem(keys[3])||0)
+   };
+ }
  function readBackup(key){return safeJson(localStorage.getItem(key),null)}
  function writeBackup(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}}
  function saveLocal(data){
    syncing=true;
    try{
+     const cloudGames={...(data.game_progress||{})};
+     const cloudFlashcards=Array.isArray(cloudGames.__flashcards)?cloudGames.__flashcards:[];
+     delete cloudGames.__flashcards;
      localStorage.setItem(keys[0],JSON.stringify(data.course_progress||{}));
-     localStorage.setItem(keys[1],JSON.stringify(data.game_progress||{}));
+     localStorage.setItem(keys[1],JSON.stringify(cloudGames));
+     localStorage.setItem("eq_notebook",JSON.stringify(cloudFlashcards));
      localStorage.setItem(keys[2],String(Math.max(0,Number(data.total_points)||0)));
      localStorage.setItem(keys[3],String(Math.max(0,Number(data.best_score)||0)));
+     if(typeof notebook!=="undefined")notebook=cloudFlashcards;
+     if(typeof renderNotebook==="function"&&document.getElementById("notebookPanel")?.classList.contains("show"))renderNotebook();
      if(typeof eqProgress!=="undefined"){eqProgress=data.course_progress||{};if(typeof eqRender==="function")eqRender();}
-     if(typeof gameProgress!=="undefined")gameProgress=data.game_progress||{};
+     if(typeof gameProgress!=="undefined")gameProgress=cloudGames;
      if(typeof total!=="undefined")total=Math.max(0,Number(data.total_points)||0);
      if(typeof best!=="undefined")best=Math.max(0,Number(data.best_score)||0);
      if(typeof stats==="function")stats();
@@ -2985,7 +2995,7 @@ Object.entries(preA1LaunchMap).forEach(([buttonId,unitId])=>{const button=docume
  const originalSetItem=Storage.prototype.setItem;
  Storage.prototype.setItem=function(key,value){
    const result=originalSetItem.call(this,key,value);
-   if(this===localStorage&&keys.includes(key)){
+   if(this===localStorage&&(keys.includes(key)||key==="eq_notebook")){
      if(currentUser)writeBackup(USER_BACKUP_PREFIX+currentUser.id,readLocal());
      else writeBackup(GUEST_KEY,readLocal());
      scheduleSync();
