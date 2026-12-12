@@ -2795,6 +2795,32 @@ function eqOpen(id){
  document.getElementById('eqPageNext').addEventListener('click',()=>showUnitPage(activeUnitPage===unitPages.length-1?0:activeUnitPage+1));
  showUnitPage(0);
 
+ // Persist every learner response in this unit (reading, listening, quiz,
+ // quick review, writing and grammar text) under the student's course record.
+ const unitAnswerState=(eqProgress[u.id]&&eqProgress[u.id].answers)||{};
+ const answerFields=[...document.querySelectorAll('#coursePanes input, #coursePanes select, #coursePanes textarea')];
+ answerFields.forEach((field,index)=>{
+   let key;
+   if(field.dataset.activityAnswer)key=field.dataset.activityAnswer;
+   else if(field.dataset.quick!==undefined)key='quick-'+field.dataset.quick;
+   else if(field.closest('[data-eq-q]'))key='quiz-'+field.closest('[data-eq-q]').dataset.eqQ;
+   else key='field-'+index;
+   field.dataset.eqPersistKey=key;
+   if(Object.prototype.hasOwnProperty.call(unitAnswerState,key))field.value=unitAnswerState[key];
+ });
+ function saveUnitAnswers(){
+   const current=eqProgress[u.id]||{};
+   const answers={...(current.answers||{})};
+   document.querySelectorAll('#coursePanes [data-eq-persist-key]').forEach(field=>{answers[field.dataset.eqPersistKey]=field.value;});
+   eqProgress[u.id]={...current,answers,answersUpdatedAt:new Date().toISOString()};
+   eqSave();
+ }
+ document.getElementById('coursePanes').addEventListener('input',saveUnitAnswers);
+ document.getElementById('coursePanes').addEventListener('change',saveUnitAnswers);
+ document.getElementById('coursePanes').addEventListener('click',event=>{
+   if(event.target.closest('[data-check-activity], #eqQuickCheck, #eqGrade'))saveUnitAnswers();
+ });
+
  document.getElementById('courseModal').classList.add('show');
  document.querySelectorAll('[data-eq-speak]').forEach(btn=>btn.addEventListener('click',()=>speak(u.listening[+btn.dataset.eqSpeak].script,0.82)));
  document.querySelectorAll('[data-eq-vocab]').forEach(btn=>btn.addEventListener('click',()=>speak(btn.dataset.eqVocab,0.78)));
@@ -2830,7 +2856,7 @@ function eqGrade(){
  else {fb.textContent=eqSpanishSupport(u)?"Revisa: ¿es una oración completa y relacionada con el tema que usa la palabra indicada?":"Self-check: Is it a complete, relevant sentence using the target word?";return}
  if(ok)correct++;fb.textContent=ok?(eqSpanishSupport(u)?"✓ ¡Correcto!":"✓ Correct!"):(eqSpanishSupport(u)?"No exactamente. Repasa la unidad e inténtalo de nuevo.":"Not quite. Review the unit and try again.");
  });
- const pct=Math.round(correct/auto*100);const passed=pct>=80;const previous=eqProgress[u.id]||{};eqProgress[u.id]=Object.assign({},previous,{score:pct});if(passed&&!previous.completed){eqProgress[u.id].completed=true;eqProgress[u.id].completedAt=new Date().toISOString()}eqSave();eqRender();
+ const pct=Math.round(correct/auto*100);const passed=pct>=80;const previous=eqProgress[u.id]||{};const savedAnswers={...(previous.answers||{})};document.querySelectorAll('#coursePanes [data-eq-persist-key]').forEach(field=>{savedAnswers[field.dataset.eqPersistKey]=field.value;});eqProgress[u.id]=Object.assign({},previous,{answers:savedAnswers,answersUpdatedAt:new Date().toISOString(),score:pct});if(passed&&!previous.completed){eqProgress[u.id].completed=true;eqProgress[u.id].completedAt=new Date().toISOString()}eqSave();eqRender();
  const status=eqProgress[u.id].completed?(eqSpanishSupport(u)?"Unidad completada automáticamente. ¡Tu progreso se guardó!":"Unit completed automatically. Your progress has been saved."):(eqSpanishSupport(u)?"Necesitas al menos 80% para completar esta unidad. Puedes revisar y volver a intentarlo.":"You need at least 80% to complete this unit. Review and try again.");
  document.getElementById("eqQuizScore").textContent=(eqSpanishSupport(u)?`Puntuación automática: ${correct}/${auto} (${pct}%). `:`Auto-checked score: ${correct}/${auto} (${pct}%). `)+status+(eqSpanishSupport(u)?" Las respuestas abiertas requieren revisión personal.":" Open responses need self-review.");
 }
